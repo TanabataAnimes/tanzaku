@@ -28,7 +28,8 @@ LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Yerel bilgisayarda .env varsa yükler.
 # Railway'de .env bulunmaması hata oluşturmaz.
-load_dotenv(ENV_FILE, override=False)
+if ENV_FILE.exists():
+    load_dotenv(ENV_FILE, override=False)
 
 
 # =========================================================
@@ -912,7 +913,6 @@ def asyncio_exception_handler(
                 exception.__traceback__,
             ),
         )
-
     else:
         logger.error(
             "AsyncIO görev hatası: %s | context=%r",
@@ -928,11 +928,9 @@ def asyncio_exception_handler(
 def validate_configuration() -> None:
     """
     Railway'de fiziksel .env dosyası aranmaz.
-
     Yalnızca gereken ortam değişkenlerinin mevcut olup
     olmadığı kontrol edilir.
     """
-
     errors: list[str] = []
 
     if not TOKEN:
@@ -943,11 +941,6 @@ def validate_configuration() -> None:
     if not DATABASE_URL:
         errors.append(
             "DATABASE_URL ortam değişkeni eksik."
-        )
-
-    if BOT_OWNER_ID is None:
-        errors.append(
-            "BOT_OWNER_ID ortam değişkeni eksik veya geçersiz."
         )
 
     if DATABASE_MIN_POOL_SIZE > DATABASE_MAX_POOL_SIZE:
@@ -966,7 +959,6 @@ def validate_configuration() -> None:
             f"- {error}"
             for error in errors
         )
-
         raise RuntimeError(
             "Yapılandırma hataları tespit edildi:\n"
             f"{formatted_errors}"
@@ -1032,7 +1024,6 @@ async def main() -> None:
     try:
         async with bot:
             await bot.start(TOKEN)
-
     except discord.LoginFailure:
         logger.critical(
             "Discord token geçersiz. "
@@ -1040,7 +1031,6 @@ async def main() -> None:
             exc_info=True,
         )
         raise
-
     except discord.PrivilegedIntentsRequired:
         logger.critical(
             "Discord Developer Portal üzerinden gerekli "
@@ -1048,20 +1038,17 @@ async def main() -> None:
             exc_info=True,
         )
         raise
-
     except asyncio.CancelledError:
         logger.info(
             "Bot ana görevi iptal edildi"
         )
         raise
-
     except Exception:
         logger.critical(
             "Bot başlatılırken kritik hata oluştu",
             exc_info=True,
         )
         raise
-
     finally:
         logger.info(
             "Bot işlemi sona erdi"
@@ -1071,16 +1058,13 @@ async def main() -> None:
 if __name__ == "__main__":
     try:
         asyncio.run(main())
-
     except KeyboardInterrupt:
         logger.info(
             "Program kullanıcı tarafından kapatıldı"
         )
-
     except Exception:
         logger.critical(
             "Program kritik hata nedeniyle kapatıldı",
             exc_info=True,
         )
-
         sys.exit(1)
