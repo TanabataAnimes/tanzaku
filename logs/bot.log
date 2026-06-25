@@ -1,0 +1,64 @@
+2026-06-25 19:43:05 | WARNING  | discord.client | client.py:341 | PyNaCl is not installed, voice will NOT be supported
+2026-06-25 19:43:05 | WARNING  | discord.client | client.py:345 | davey is not installed, voice will NOT be supported
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:920 | ============================================================
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:921 | Discord bot başlatılıyor
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:922 | Python sürümü: 3.14.3
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:923 | discord.py sürümü: 2.7.1
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:924 | Prefix: 't!'
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:925 | Debug modu: False
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:926 | Members intent: True
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:927 | Message content intent: True
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:931 | Slash sync modu: Global
+2026-06-25 19:43:05 | INFO     | discord_bot | main.py:939 | ============================================================
+2026-06-25 19:43:05 | INFO     | discord.client | client.py:670 | logging in using static token
+2026-06-25 19:43:06 | INFO     | discord_bot | main.py:243 | Bot başlangıç işlemleri başlatıldı
+2026-06-25 19:43:06 | INFO     | discord_bot | main.py:264 | PostgreSQL bağlantı havuzu oluşturuluyor
+2026-06-25 19:43:07 | INFO     | discord_bot | main.py:296 | PostgreSQL bağlantısı başarılı | veritabanı=railway
+2026-06-25 19:43:07 | INFO     | discord_bot | main.py:376 | 7 eklenti yüklenmeye hazırlanıyor
+2026-06-25 19:43:08 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.channels
+2026-06-25 19:43:10 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.koruma
+2026-06-25 19:43:10 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.kurulum
+2026-06-25 19:43:11 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.partner
+2026-06-25 19:43:11 | INFO     | discord_bot.sunucu_yonetim | sunucu.py:89 | authorized_guilds tablosu hazırlandı
+2026-06-25 19:43:11 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.sunucu
+2026-06-25 19:43:12 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.takip
+2026-06-25 19:43:13 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.yetkili
+2026-06-25 19:43:13 | INFO     | discord_bot | main.py:445 | Eklenti yükleme tamamlandı | başarılı=7 | başarısız=0
+2026-06-25 19:43:14 | INFO     | discord_bot | main.py:496 | 18 global uygulama komutu senkronize edildi
+2026-06-25 19:43:14 | INFO     | discord_bot | main.py:249 | Bot başlangıç işlemleri tamamlandı
+2026-06-25 19:43:15 | INFO     | discord.gateway | gateway.py:579 | Shard ID None has connected to Gateway (Session ID: 17c5beb484031fae7376ae4b8d9b3bd7).
+2026-06-25 19:43:17 | INFO     | discord_bot | main.py:553 | Bot kullanıma hazır | kullanıcı=Tanzaku#6639 | id=1502574413940523068 | sunucu=2
+2026-06-25 19:43:17 | INFO     | discord_bot.sunucu_yonetim | sunucu.py:387 | Sunucu izin taraması başlatıldı | toplam_sunucu=2
+2026-06-25 19:43:17 | WARNING  | discord_bot.sunucu_yonetim | sunucu.py:308 | İzinsiz sunucudan çıkılıyor | sunucu=Tanzaku - Destek Sunucusu | guild_id=1489909649322016898 | sahip_id=545122607897378816 | neden=Başlangıç izin taraması
+2026-06-25 19:43:19 | INFO     | discord_bot.sunucu_yonetim | sunucu.py:329 | İzinsiz sunucudan başarıyla çıkıldı | sunucu=Tanzaku - Destek Sunucusu | guild_id=1489909649322016898
+2026-06-25 19:43:20 | WARNING  | discord_bot.sunucu_yonetim | sunucu.py:308 | İzinsiz sunucudan çıkılıyor | sunucu=Genel - Botlar icin test alanı | guild_id=1503046504401604638 | sahip_id=545122607897378816 | neden=Başlangıç izin taraması
+2026-06-25 19:43:21 | INFO     | discord_bot.sunucu_yonetim | sunucu.py:329 | İzinsiz sunucudan başarıyla çıkıldı | sunucu=Genel - Botlar icin test alanı | guild_id=1503046504401604638
+2026-06-25 19:43:22 | INFO     | discord_bot.sunucu_yonetim | sunucu.py:429 | Sunucu izin taraması tamamlandı | izinli=0 | izinsiz=2 | hata=0
+2026-06-25 19:45:34 | WARNING  | discord.client | client.py:341 | PyNaCl is not installed, voice will NOT be supported
+2026-06-25 19:45:34 | WARNING  | discord.client | client.py:345 | davey is not installed, voice will NOT be supported
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:920 | ============================================================
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:921 | Discord bot başlatılıyor
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:922 | Python sürümü: 3.14.3
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:923 | discord.py sürümü: 2.7.1
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:924 | Prefix: 't!'
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:925 | Debug modu: False
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:926 | Members intent: True
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:927 | Message content intent: True
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:931 | Slash sync modu: Global
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:939 | ============================================================
+2026-06-25 19:45:34 | INFO     | discord.client | client.py:670 | logging in using static token
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:243 | Bot başlangıç işlemleri başlatıldı
+2026-06-25 19:45:34 | INFO     | discord_bot | main.py:264 | PostgreSQL bağlantı havuzu oluşturuluyor
+2026-06-25 19:45:35 | INFO     | discord_bot | main.py:296 | PostgreSQL bağlantısı başarılı | veritabanı=railway
+2026-06-25 19:45:35 | INFO     | discord_bot | main.py:376 | 6 eklenti yüklenmeye hazırlanıyor
+2026-06-25 19:45:36 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.channels
+2026-06-25 19:45:38 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.koruma
+2026-06-25 19:45:38 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.kurulum
+2026-06-25 19:45:39 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.partner
+2026-06-25 19:45:40 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.takip
+2026-06-25 19:45:41 | INFO     | discord_bot | main.py:440 | Eklenti başarıyla yüklendi: commands.yetkili
+2026-06-25 19:45:41 | INFO     | discord_bot | main.py:445 | Eklenti yükleme tamamlandı | başarılı=6 | başarısız=0
+2026-06-25 19:45:41 | INFO     | discord_bot | main.py:496 | 17 global uygulama komutu senkronize edildi
+2026-06-25 19:45:41 | INFO     | discord_bot | main.py:249 | Bot başlangıç işlemleri tamamlandı
+2026-06-25 19:45:42 | INFO     | discord.gateway | gateway.py:579 | Shard ID None has connected to Gateway (Session ID: 2a7f4ad96d1e12c5983588615dc8b657).
+2026-06-25 19:45:44 | INFO     | discord_bot | main.py:553 | Bot kullanıma hazır | kullanıcı=Tanzaku#6639 | id=1502574413940523068 | sunucu=0

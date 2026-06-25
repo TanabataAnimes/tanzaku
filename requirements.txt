@@ -1,0 +1,5 @@
+discord.py>=2.4.0
+python-dotenv>=1.0.1
+asyncpg>=0.29.0
+pytz>=2024.1
+#nasıl kurucaam pip install -r requirements.txt
