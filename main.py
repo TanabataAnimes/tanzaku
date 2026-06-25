@@ -26,7 +26,9 @@ ENV_FILE: Final[Path] = BASE_DIR / ".env"
 
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
-load_dotenv(ENV_FILE)
+# Yerel bilgisayarda .env varsa yükler.
+# Railway'de .env bulunmaması hata oluşturmaz.
+load_dotenv(ENV_FILE, override=False)
 
 
 # =========================================================
@@ -34,16 +36,12 @@ load_dotenv(ENV_FILE)
 # =========================================================
 
 def get_env_bool(name: str, default: bool = False) -> bool:
-    """
-    .env içerisindeki true/false değerlerini güvenli şekilde okur.
-    """
+    raw_value = os.getenv(name)
 
-    value = os.getenv(name)
-
-    if value is None:
+    if raw_value is None:
         return default
 
-    return value.strip().lower() in {
+    return raw_value.strip().lower() in {
         "1",
         "true",
         "yes",
@@ -60,17 +58,13 @@ def get_env_int(
     minimum: int | None = None,
     maximum: int | None = None,
 ) -> int:
-    """
-    .env içerisindeki tam sayı değerlerini doğrulayarak okur.
-    """
-
     raw_value = os.getenv(name)
 
     if raw_value is None or not raw_value.strip():
         return default
 
     try:
-        value = int(raw_value)
+        value = int(raw_value.strip())
     except ValueError as exc:
         raise RuntimeError(
             f"{name} tam sayı olmalıdır. Girilen değer: {raw_value!r}"
@@ -89,12 +83,74 @@ def get_env_int(
     return value
 
 
+def get_optional_env_int(name: str) -> int | None:
+    raw_value = os.getenv(name)
+
+    if raw_value is None or not raw_value.strip():
+        return None
+
+    try:
+        return int(raw_value.strip())
+    except ValueError as exc:
+        raise RuntimeError(
+            f"{name} geçerli bir Discord ID'si olmalıdır."
+        ) from exc
+
+
+def get_env_id_set(name: str) -> set[int]:
+    raw_value = os.getenv(name, "").strip()
+
+    if not raw_value:
+        return set()
+
+    result: set[int] = set()
+
+    for item in raw_value.split(","):
+        cleaned_item = item.strip()
+
+        if not cleaned_item:
+            continue
+
+        if not cleaned_item.isdigit():
+            raise RuntimeError(
+                f"{name} içerisinde geçersiz ID var: {cleaned_item!r}"
+            )
+
+        result.add(int(cleaned_item))
+
+    return result
+
+
+# =========================================================
+# YAPILANDIRMA
+# =========================================================
+
 TOKEN: Final[str | None] = os.getenv("DISCORD_TOKEN")
 DATABASE_URL: Final[str | None] = os.getenv("DATABASE_URL")
 PREFIX: Final[str] = os.getenv("PREFIX", "!")
 
-DEBUG_MODE: Final[bool] = get_env_bool("DEBUG_MODE", False)
-MEMBERS_INTENT: Final[bool] = get_env_bool("MEMBERS_INTENT", True)
+BOT_OWNER_ID: Final[int | None] = get_optional_env_int(
+    "BOT_OWNER_ID"
+)
+
+DEV_GUILD_ID: Final[int | None] = get_optional_env_int(
+    "DEV_GUILD_ID"
+)
+
+BOOTSTRAP_GUILD_IDS: Final[set[int]] = get_env_id_set(
+    "BOOTSTRAP_GUILD_IDS"
+)
+
+DEBUG_MODE: Final[bool] = get_env_bool(
+    "DEBUG_MODE",
+    False,
+)
+
+MEMBERS_INTENT: Final[bool] = get_env_bool(
+    "MEMBERS_INTENT",
+    True,
+)
+
 MESSAGE_CONTENT_INTENT: Final[bool] = get_env_bool(
     "MESSAGE_CONTENT_INTENT",
     True,
@@ -103,6 +159,18 @@ MESSAGE_CONTENT_INTENT: Final[bool] = get_env_bool(
 STRICT_EXTENSION_LOADING: Final[bool] = get_env_bool(
     "STRICT_EXTENSION_LOADING",
     False,
+)
+
+GUILD_ALLOWLIST_ENABLED: Final[bool] = get_env_bool(
+    "GUILD_ALLOWLIST_ENABLED",
+    True,
+)
+
+GUILD_JOIN_GRACE_SECONDS: Final[int] = get_env_int(
+    "GUILD_JOIN_GRACE_SECONDS",
+    600,
+    minimum=30,
+    maximum=86400,
 )
 
 DATABASE_MIN_POOL_SIZE: Final[int] = get_env_int(
@@ -126,38 +194,18 @@ DATABASE_COMMAND_TIMEOUT: Final[int] = get_env_int(
     maximum=300,
 )
 
-_raw_dev_guild_id = os.getenv("DEV_GUILD_ID")
-
-try:
-    DEV_GUILD_ID: Final[int | None] = (
-        int(_raw_dev_guild_id)
-        if _raw_dev_guild_id and _raw_dev_guild_id.strip()
-        else None
-    )
-except ValueError as exc:
-    raise RuntimeError(
-        "DEV_GUILD_ID geçerli bir Discord sunucu ID'si olmalıdır."
-    ) from exc
-
 
 # =========================================================
-# LOGLAMA SİSTEMİ
+# LOGLAMA
 # =========================================================
 
 def configure_logging() -> logging.Logger:
-    """
-    Konsola ve logs/bot.log dosyasına log yazar.
-
-    Dosya 5 MB olduğunda yedeklenir.
-    En fazla 5 eski log dosyası tutulur.
-    """
-
     log_level = logging.DEBUG if DEBUG_MODE else logging.INFO
 
     formatter = logging.Formatter(
         fmt=(
-            "%(asctime)s | %(levelname)-8s | "
-            "%(name)s | %(filename)s:%(lineno)d | %(message)s"
+            "%(asctime)s | %(levelname)-8s | %(name)s | "
+            "%(filename)s:%(lineno)d | %(message)s"
         ),
         datefmt="%Y-%m-%d %H:%M:%S",
     )
@@ -165,14 +213,13 @@ def configure_logging() -> logging.Logger:
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
 
-    # Dosya yeniden import edilirse aynı handler'ları tekrar ekleme.
     if not root_logger.handlers:
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setLevel(log_level)
         console_handler.setFormatter(formatter)
 
         file_handler = RotatingFileHandler(
-            filename=LOGS_DIR / "bot.log",
+            LOGS_DIR / "bot.log",
             maxBytes=5 * 1024 * 1024,
             backupCount=5,
             encoding="utf-8",
@@ -183,7 +230,6 @@ def configure_logging() -> logging.Logger:
         root_logger.addHandler(console_handler)
         root_logger.addHandler(file_handler)
 
-    # Discord kütüphanesinin aşırı bağlantı loglarını azaltır.
     logging.getLogger("discord.gateway").setLevel(logging.INFO)
     logging.getLogger("discord.client").setLevel(logging.INFO)
 
@@ -200,15 +246,13 @@ logger = configure_logging()
 # BOT SINIFI
 # =========================================================
 
-class DiscordBot(commands.Bot):
+class TanzakuBot(commands.Bot):
     def __init__(self) -> None:
         intents = discord.Intents.default()
 
-        # Prefix komutları ve mesaj koruma sistemleri için gerekir.
-        intents.message_content = MESSAGE_CONTENT_INTENT
-
-        # Üye girişleri, roller, ban koruması ve moderasyon için gerekir.
+        intents.guilds = True
         intents.members = MEMBERS_INTENT
+        intents.message_content = MESSAGE_CONTENT_INTENT
 
         super().__init__(
             command_prefix=commands.when_mentioned_or(PREFIX),
@@ -224,20 +268,36 @@ class DiscordBot(commands.Bot):
             ),
         )
 
-        # Eski modüller bunu kullanıyorsa uyumluluk korunur.
+        # Eski modüller için bağlantı adresi
         self.postgres_dsn: str | None = DATABASE_URL
 
-        # Yeni modüller doğrudan db_pool kullanmalıdır.
+        # Yeni modüllerin kullanacağı connection pool
         self.db_pool: asyncpg.Pool | None = None
 
+        # Yalnızca bot kurucusunun kullanacağı komutlar
+        self.owner_user_id: int | None = BOT_OWNER_ID
+
+        # Sunucu izin sistemi
+        self.bootstrap_guild_ids: set[int] = set(
+            BOOTSTRAP_GUILD_IDS
+        )
+        self.guild_allowlist_enabled: bool = (
+            GUILD_ALLOWLIST_ENABLED
+        )
+        self.guild_join_grace_seconds: int = (
+            GUILD_JOIN_GRACE_SECONDS
+        )
+
+        # Eklenti yükleme raporu
         self.loaded_extensions: list[str] = []
         self.failed_extensions: dict[str, str] = {}
 
     async def setup_hook(self) -> None:
         """
-        Bot Discord'a tamamen bağlanmadan önce bir kez çalışır.
+        Discord bağlantısı hazır olmadan önce bir kez çalışır.
 
-        on_ready gibi yeniden bağlantılarda tekrar çalışmaz.
+        Veritabanını hazırlar, commands modüllerini yükler
+        ve slash komutlarını senkronize eder.
         """
 
         logger.info("Bot başlangıç işlemleri başlatıldı")
@@ -249,19 +309,14 @@ class DiscordBot(commands.Bot):
         logger.info("Bot başlangıç işlemleri tamamlandı")
 
     async def create_database_pool(self) -> None:
-        """
-        PostgreSQL connection pool oluşturur.
-
-        Her sorguda yeniden bağlantı açmak yerine mevcut bağlantıları
-        yeniden kullanır. Bu yöntem daha hızlı ve daha kararlıdır.
-        """
-
         if not DATABASE_URL:
             raise RuntimeError(
-                ".env dosyasında DATABASE_URL bulunamadı."
+                "DATABASE_URL ortam değişkeni eksik."
             )
 
-        logger.info("PostgreSQL bağlantı havuzu oluşturuluyor")
+        logger.info(
+            "PostgreSQL bağlantı havuzu oluşturuluyor"
+        )
 
         try:
             self.db_pool = await asyncpg.create_pool(
@@ -269,10 +324,10 @@ class DiscordBot(commands.Bot):
                 min_size=DATABASE_MIN_POOL_SIZE,
                 max_size=DATABASE_MAX_POOL_SIZE,
                 command_timeout=DATABASE_COMMAND_TIMEOUT,
-                timeout=15,
+                timeout=20,
                 max_inactive_connection_lifetime=300,
                 server_settings={
-                    "application_name": "discord_bot",
+                    "application_name": "tanzaku_discord_bot",
                     "timezone": "UTC",
                 },
             )
@@ -289,34 +344,27 @@ class DiscordBot(commands.Bot):
                     "SELECT current_database()"
                 )
 
-                postgres_version = await connection.fetchval(
-                    "SELECT version()"
-                )
-
             logger.info(
-                "PostgreSQL bağlantısı başarılı | veritabanı=%s",
+                "PostgreSQL bağlantısı kuruldu | veritabanı=%s",
                 database_name,
-            )
-
-            logger.debug(
-                "PostgreSQL sürümü: %s",
-                postgres_version,
             )
 
         except asyncpg.InvalidPasswordError as exc:
             logger.critical(
-                "PostgreSQL şifresi yanlış. DATABASE_URL kontrol edilmeli."
+                "PostgreSQL kullanıcı adı veya şifresi yanlış"
             )
+
             raise RuntimeError(
-                "PostgreSQL kullanıcı adı veya şifresi hatalı."
+                "PostgreSQL kullanıcı adı veya şifresi yanlış."
             ) from exc
 
         except asyncpg.InvalidCatalogNameError as exc:
             logger.critical(
-                "DATABASE_URL içerisindeki veritabanı bulunamadı."
+                "Belirtilen PostgreSQL veritabanı bulunamadı"
             )
+
             raise RuntimeError(
-                "Belirtilen PostgreSQL veritabanı mevcut değil."
+                "DATABASE_URL içerisindeki veritabanı bulunamadı."
             ) from exc
 
         except (
@@ -325,26 +373,21 @@ class DiscordBot(commands.Bot):
             OSError,
         ) as exc:
             logger.critical(
-                "PostgreSQL sunucusuna erişilemiyor: %s",
+                "PostgreSQL sunucusuna bağlanılamadı: %s",
                 exc,
             )
+
             raise RuntimeError(
                 "PostgreSQL sunucusuna bağlantı kurulamadı."
             ) from exc
 
-        except asyncpg.PostgresError as exc:
-            logger.critical(
-                "PostgreSQL bağlantı hatası: %s",
-                exc,
-                exc_info=True,
+        except asyncpg.PostgresError:
+            logger.exception(
+                "PostgreSQL bağlantısı sırasında hata oluştu"
             )
             raise
 
     async def load_all_extensions(self) -> None:
-        """
-        commands klasöründeki bütün Python modüllerini yükler.
-        """
-
         if not COMMANDS_DIR.exists():
             raise RuntimeError(
                 f"commands klasörü bulunamadı: {COMMANDS_DIR}"
@@ -354,65 +397,65 @@ class DiscordBot(commands.Bot):
 
         if not init_file.exists():
             logger.warning(
-                "commands/__init__.py bulunamadı. "
-                "Import sorunlarını önlemek için oluşturulması önerilir."
+                "commands/__init__.py bulunamadı"
             )
 
-        extension_files = sorted(COMMANDS_DIR.glob("*.py"))
-
-        valid_extension_files = [
+        extension_files = sorted(
             file_path
-            for file_path in extension_files
+            for file_path in COMMANDS_DIR.glob("*.py")
             if not file_path.name.startswith("_")
             and file_path.stem != "__init__"
-        ]
+        )
 
-        if not valid_extension_files:
+        if not extension_files:
             logger.warning(
-                "commands klasöründe yüklenecek modül bulunamadı."
+                "commands klasöründe eklenti bulunamadı"
             )
             return
 
         logger.info(
-            "%d eklenti yüklenmeye hazırlanıyor",
-            len(valid_extension_files),
+            "%d eklenti yükleniyor",
+            len(extension_files),
         )
 
-        for file_path in valid_extension_files:
-            extension = f"commands.{file_path.stem}"
+        for file_path in extension_files:
+            extension_name = f"commands.{file_path.stem}"
 
             try:
-                await self.load_extension(extension)
+                await self.load_extension(extension_name)
 
             except commands.ExtensionAlreadyLoaded:
                 logger.warning(
                     "Eklenti zaten yüklü: %s",
-                    extension,
-                )
-
-            except commands.ExtensionNotFound as exc:
-                self.failed_extensions[extension] = str(exc)
-
-                logger.exception(
-                    "Eklenti bulunamadı: %s",
-                    extension,
+                    extension_name,
                 )
 
             except commands.NoEntryPointError as exc:
-                self.failed_extensions[extension] = str(exc)
+                self.failed_extensions[extension_name] = str(exc)
 
                 logger.exception(
-                    "Eklentide async setup(bot) fonksiyonu yok: %s",
-                    extension,
+                    "Eklentide async setup(bot) bulunamadı: %s",
+                    extension_name,
+                )
+
+            except commands.ExtensionNotFound as exc:
+                self.failed_extensions[extension_name] = str(exc)
+
+                logger.exception(
+                    "Eklenti bulunamadı: %s",
+                    extension_name,
                 )
 
             except commands.ExtensionFailed as exc:
                 original_error = exc.original
-                self.failed_extensions[extension] = repr(original_error)
+
+                self.failed_extensions[extension_name] = repr(
+                    original_error
+                )
 
                 logger.error(
-                    "Eklenti çalıştırılırken hata oluştu: %s | hata=%r",
-                    extension,
+                    "Eklenti yüklenirken hata oluştu: %s | hata=%r",
+                    extension_name,
                     original_error,
                     exc_info=(
                         type(original_error),
@@ -422,11 +465,11 @@ class DiscordBot(commands.Bot):
                 )
 
             except Exception as exc:
-                self.failed_extensions[extension] = repr(exc)
+                self.failed_extensions[extension_name] = repr(exc)
 
                 logger.error(
-                    "Beklenmeyen eklenti yükleme hatası: %s",
-                    extension,
+                    "Beklenmeyen eklenti hatası: %s",
+                    extension_name,
                     exc_info=(
                         type(exc),
                         exc,
@@ -435,11 +478,11 @@ class DiscordBot(commands.Bot):
                 )
 
             else:
-                self.loaded_extensions.append(extension)
+                self.loaded_extensions.append(extension_name)
 
                 logger.info(
-                    "Eklenti başarıyla yüklendi: %s",
-                    extension,
+                    "Eklenti yüklendi: %s",
+                    extension_name,
                 )
 
         logger.info(
@@ -449,39 +492,39 @@ class DiscordBot(commands.Bot):
         )
 
         if self.failed_extensions:
-            for extension, error in self.failed_extensions.items():
+            for extension_name, error_message in (
+                self.failed_extensions.items()
+            ):
                 logger.error(
-                    "Başarısız eklenti özeti | %s | %s",
-                    extension,
-                    error,
+                    "Başarısız eklenti | %s | %s",
+                    extension_name,
+                    error_message,
                 )
 
             if STRICT_EXTENSION_LOADING:
                 failed_names = ", ".join(
-                    self.failed_extensions.keys()
+                    self.failed_extensions
                 )
 
                 raise RuntimeError(
-                    "STRICT_EXTENSION_LOADING aktif olduğu için "
-                    f"bot başlatılmadı. Hatalı eklentiler: {failed_names}"
+                    "Hatalı eklentiler bulundu: "
+                    f"{failed_names}"
                 )
 
     async def sync_application_commands(self) -> None:
-        """
-        Slash komutlarını Discord ile senkronize eder.
-
-        DEV_GUILD_ID varsa yalnızca geliştirme sunucusuna sync yapılır.
-        Geliştirme sunucusu sync işlemleri genellikle anında görünür.
-        """
-
         try:
-            if DEV_GUILD_ID:
-                guild = discord.Object(id=DEV_GUILD_ID)
+            if DEV_GUILD_ID is not None:
+                guild_object = discord.Object(
+                    id=DEV_GUILD_ID
+                )
 
-                # Global tanımlanan komutları geliştirme sunucusuna kopyalar.
-                self.tree.copy_global_to(guild=guild)
+                self.tree.copy_global_to(
+                    guild=guild_object
+                )
 
-                synced_commands = await self.tree.sync(guild=guild)
+                synced_commands = await self.tree.sync(
+                    guild=guild_object
+                )
 
                 logger.info(
                     "%d uygulama komutu geliştirme sunucusuna "
@@ -498,86 +541,78 @@ class DiscordBot(commands.Bot):
                     len(synced_commands),
                 )
 
-        except discord.Forbidden as exc:
-            logger.critical(
-                "Slash komutlarını senkronize etme yetkisi yok. "
-                "Bot davetinde applications.commands yetkisi bulunmalı.",
-                exc_info=True,
+        except discord.Forbidden:
+            logger.exception(
+                "Slash komut senkronizasyon yetkisi yok. "
+                "Botu applications.commands yetkisiyle davet et."
             )
             raise
 
-        except discord.HTTPException as exc:
-            logger.error(
-                "Discord API slash komut senkronizasyon hatası: %s",
-                exc,
-                exc_info=True,
+        except discord.HTTPException:
+            logger.exception(
+                "Discord API komut senkronizasyon hatası"
             )
             raise
 
     async def close(self) -> None:
-        """
-        Bot kapanırken veritabanı bağlantılarını güvenli şekilde kapatır.
-        """
-
         logger.info("Bot kapatma işlemi başlatıldı")
 
         if self.db_pool is not None:
             try:
                 await self.db_pool.close()
-                logger.info("PostgreSQL bağlantı havuzu kapatıldı")
+
+                logger.info(
+                    "PostgreSQL bağlantı havuzu kapatıldı"
+                )
+
             except Exception:
                 logger.exception(
-                    "PostgreSQL bağlantı havuzu kapatılırken hata oluştu"
+                    "PostgreSQL pool kapatılırken hata oluştu"
                 )
+
             finally:
                 self.db_pool = None
 
         await super().close()
 
-        logger.info("Discord bağlantısı kapatıldı")
+        logger.info("Bot bağlantısı kapatıldı")
 
     async def on_ready(self) -> None:
-        """
-        Discord bağlantısı hazır olduğunda çalışır.
-
-        Burada sync veya extension yükleme yapılmaz.
-        Çünkü yeniden bağlantıda on_ready tekrar çalışabilir.
-        """
-
         if self.user is None:
             logger.warning(
-                "on_ready çalıştı ancak bot kullanıcısı bulunamadı"
+                "Bot hazır ancak kullanıcı bilgisi alınamadı"
             )
             return
 
         logger.info(
-            "Bot kullanıma hazır | kullanıcı=%s | id=%s | sunucu=%d",
+            "Bot hazır | kullanıcı=%s | id=%s | sunucu=%d",
             self.user,
             self.user.id,
             len(self.guilds),
         )
 
-        activity = discord.Activity(
-            type=discord.ActivityType.watching,
-            name="sunucu güvenliğini",
-        )
-
         try:
             await self.change_presence(
                 status=discord.Status.online,
-                activity=activity,
+                activity=discord.Activity(
+                    type=discord.ActivityType.watching,
+                    name="Tanzaku sistemlerini",
+                ),
             )
-        except discord.HTTPException:
-            logger.exception("Bot durumu güncellenemedi")
 
-    async def on_resumed(self) -> None:
-        logger.warning(
-            "Discord oturumu yeniden devam ettirildi"
-        )
+        except discord.HTTPException:
+            logger.exception(
+                "Bot durumu güncellenemedi"
+            )
 
     async def on_disconnect(self) -> None:
         logger.warning(
-            "Discord bağlantısı geçici olarak kesildi"
+            "Discord bağlantısı kesildi"
+        )
+
+    async def on_resumed(self) -> None:
+        logger.info(
+            "Discord oturumu yeniden devam ettirildi"
         )
 
     async def on_error(
@@ -586,10 +621,6 @@ class DiscordBot(commands.Bot):
         *args: object,
         **kwargs: object,
     ) -> None:
-        """
-        Event fonksiyonlarında yakalanmamış hataları loglar.
-        """
-
         logger.error(
             "Discord event hatası | event=%s",
             event_method,
@@ -597,23 +628,18 @@ class DiscordBot(commands.Bot):
         )
 
 
-bot = DiscordBot()
+bot = TanzakuBot()
 
 
 # =========================================================
-# PREFIX KOMUT HATA YÖNETİMİ
+# PREFIX KOMUT HATALARI
 # =========================================================
 
 @bot.event
 async def on_command_error(
-    ctx: commands.Context[DiscordBot],
+    ctx: commands.Context[TanzakuBot],
     error: commands.CommandError,
 ) -> None:
-    """
-    Prefix komutlarında oluşan hataları kullanıcıya ve loglara aktarır.
-    """
-
-    # Komut içerisinde özel hata yönetimi varsa tekrar işlem yapma.
     if ctx.command and ctx.command.has_error_handler():
         return
 
@@ -629,7 +655,10 @@ async def on_command_error(
     if isinstance(original_error, commands.CommandNotFound):
         return
 
-    if isinstance(original_error, commands.MissingRequiredArgument):
+    if isinstance(
+        original_error,
+        commands.MissingRequiredArgument,
+    ):
         await ctx.send(
             f"Eksik parametre: `{original_error.param.name}`",
             delete_after=10,
@@ -643,32 +672,46 @@ async def on_command_error(
         )
         return
 
-    if isinstance(original_error, commands.CommandOnCooldown):
+    if isinstance(
+        original_error,
+        commands.CommandOnCooldown,
+    ):
         await ctx.send(
-            f"Bu komutu tekrar kullanmak için "
+            "Bu komutu tekrar kullanmak için "
             f"{original_error.retry_after:.1f} saniye beklemelisin.",
             delete_after=10,
         )
         return
 
-    if isinstance(original_error, commands.MissingPermissions):
+    if isinstance(
+        original_error,
+        commands.MissingPermissions,
+    ):
         await ctx.send(
             "Bu komutu kullanmak için gerekli yetkilere sahip değilsin.",
             delete_after=10,
         )
         return
 
-    if isinstance(original_error, commands.BotMissingPermissions):
-        missing = ", ".join(original_error.missing_permissions)
+    if isinstance(
+        original_error,
+        commands.BotMissingPermissions,
+    ):
+        missing_permissions = ", ".join(
+            original_error.missing_permissions
+        )
 
         await ctx.send(
-            f"Bu işlemi gerçekleştirmek için botun eksik yetkileri var: "
-            f"`{missing}`",
+            "Botun eksik yetkileri var: "
+            f"`{missing_permissions}`",
             delete_after=15,
         )
         return
 
-    if isinstance(original_error, commands.NoPrivateMessage):
+    if isinstance(
+        original_error,
+        commands.NoPrivateMessage,
+    ):
         await ctx.send(
             "Bu komut yalnızca sunucularda kullanılabilir.",
             delete_after=10,
@@ -678,7 +721,11 @@ async def on_command_error(
     logger.error(
         "Prefix komut hatası | komut=%s | kullanıcı=%s | "
         "kullanıcı_id=%s | sunucu_id=%s",
-        ctx.command.qualified_name if ctx.command else "bilinmeyen",
+        (
+            ctx.command.qualified_name
+            if ctx.command
+            else "bilinmeyen"
+        ),
         ctx.author,
         ctx.author.id,
         ctx.guild.id if ctx.guild else None,
@@ -691,29 +738,24 @@ async def on_command_error(
 
     try:
         await ctx.send(
-            "Komut çalıştırılırken beklenmeyen bir hata oluştu. "
-            "Hata ayrıntıları kayıt altına alındı.",
+            "Komut çalıştırılırken beklenmeyen bir hata oluştu.",
             delete_after=15,
         )
+
     except discord.HTTPException:
         logger.exception(
-            "Prefix komut hata mesajı kullanıcıya gönderilemedi"
+            "Prefix hata mesajı gönderilemedi"
         )
 
 
 # =========================================================
-# SLASH KOMUT HATA YÖNETİMİ
+# SLASH KOMUT HATALARI
 # =========================================================
 
-async def send_interaction_error(
+async def send_interaction_message(
     interaction: discord.Interaction,
     message: str,
 ) -> None:
-    """
-    Interaction daha önce cevaplandıysa followup,
-    cevaplanmadıysa normal response gönderir.
-    """
-
     try:
         if interaction.response.is_done():
             await interaction.followup.send(
@@ -728,7 +770,7 @@ async def send_interaction_error(
 
     except discord.HTTPException:
         logger.exception(
-            "Slash komut hata mesajı kullanıcıya gönderilemedi"
+            "Interaction hata mesajı gönderilemedi"
         )
 
 
@@ -737,51 +779,68 @@ async def on_app_command_error(
     interaction: discord.Interaction,
     error: app_commands.AppCommandError,
 ) -> None:
-    """
-    Slash komutları ve Context Menu komutlarındaki hataları yakalar.
-    """
-
     original_error = (
         error.original
-        if isinstance(error, app_commands.CommandInvokeError)
+        if isinstance(
+            error,
+            app_commands.CommandInvokeError,
+        )
         else error
     )
 
-    if isinstance(original_error, app_commands.CommandOnCooldown):
-        await send_interaction_error(
+    if isinstance(
+        original_error,
+        app_commands.CommandOnCooldown,
+    ):
+        await send_interaction_message(
             interaction,
-            f"Bu komutu tekrar kullanmak için "
+            "Bu komutu tekrar kullanmak için "
             f"{original_error.retry_after:.1f} saniye beklemelisin.",
         )
         return
 
-    if isinstance(original_error, app_commands.MissingPermissions):
-        await send_interaction_error(
+    if isinstance(
+        original_error,
+        app_commands.MissingPermissions,
+    ):
+        await send_interaction_message(
             interaction,
             "Bu komutu kullanmak için gerekli yetkilere sahip değilsin.",
         )
         return
 
-    if isinstance(original_error, app_commands.BotMissingPermissions):
-        missing = ", ".join(original_error.missing_permissions)
+    if isinstance(
+        original_error,
+        app_commands.BotMissingPermissions,
+    ):
+        missing_permissions = ", ".join(
+            original_error.missing_permissions
+        )
 
-        await send_interaction_error(
+        await send_interaction_message(
             interaction,
-            f"Botun bu işlem için eksik yetkileri var: `{missing}`",
+            "Botun eksik yetkileri var: "
+            f"`{missing_permissions}`",
         )
         return
 
-    if isinstance(original_error, app_commands.NoPrivateMessage):
-        await send_interaction_error(
+    if isinstance(
+        original_error,
+        app_commands.NoPrivateMessage,
+    ):
+        await send_interaction_message(
             interaction,
             "Bu komut yalnızca sunucularda kullanılabilir.",
         )
         return
 
-    if isinstance(original_error, app_commands.CheckFailure):
-        await send_interaction_error(
+    if isinstance(
+        original_error,
+        app_commands.CheckFailure,
+    ):
+        await send_interaction_message(
             interaction,
-            "Bu komutu kullanma şartlarını karşılamıyorsun.",
+            "Bu komutu kullanma yetkin bulunmuyor.",
         )
         return
 
@@ -807,21 +866,22 @@ async def on_app_command_error(
     )
 
     if DEBUG_MODE:
-        error_message = (
-            "Komut çalıştırılırken bir hata oluştu.\n"
+        message = (
+            "Komut çalıştırılırken hata oluştu:\n"
             f"```py\n"
-            f"{type(original_error).__name__}: {original_error}\n"
+            f"{type(original_error).__name__}: "
+            f"{original_error}\n"
             f"```"
         )
     else:
-        error_message = (
+        message = (
             "Komut çalıştırılırken beklenmeyen bir hata oluştu. "
-            "Hata ayrıntıları kayıt altına alındı."
+            "Hata kayıt altına alındı."
         )
 
-    await send_interaction_error(
+    await send_interaction_message(
         interaction,
-        error_message,
+        message,
     )
 
 
@@ -833,15 +893,13 @@ def asyncio_exception_handler(
     loop: asyncio.AbstractEventLoop,
     context: dict[str, object],
 ) -> None:
-    """
-    create_task ile başlatılmış ve await edilmemiş görevlerdeki
-    yakalanmamış hataları loglar.
-    """
-
     exception = context.get("exception")
-    message = context.get(
-        "message",
-        "Bilinmeyen AsyncIO hatası",
+
+    message = str(
+        context.get(
+            "message",
+            "Bilinmeyen AsyncIO hatası",
+        )
     )
 
     if isinstance(exception, BaseException):
@@ -854,6 +912,7 @@ def asyncio_exception_handler(
                 exception.__traceback__,
             ),
         )
+
     else:
         logger.error(
             "AsyncIO görev hatası: %s | context=%r",
@@ -867,21 +926,28 @@ def asyncio_exception_handler(
 # =========================================================
 
 def validate_configuration() -> None:
-    errors: list[str] = []
+    """
+    Railway'de fiziksel .env dosyası aranmaz.
 
-    if not ENV_FILE.exists():
-        errors.append(
-            f".env dosyası bulunamadı: {ENV_FILE}"
-        )
+    Yalnızca gereken ortam değişkenlerinin mevcut olup
+    olmadığı kontrol edilir.
+    """
+
+    errors: list[str] = []
 
     if not TOKEN:
         errors.append(
-            ".env dosyasında DISCORD_TOKEN eksik."
+            "DISCORD_TOKEN ortam değişkeni eksik."
         )
 
     if not DATABASE_URL:
         errors.append(
-            ".env dosyasında DATABASE_URL eksik."
+            "DATABASE_URL ortam değişkeni eksik."
+        )
+
+    if BOT_OWNER_ID is None:
+        errors.append(
+            "BOT_OWNER_ID ortam değişkeni eksik veya geçersiz."
         )
 
     if DATABASE_MIN_POOL_SIZE > DATABASE_MAX_POOL_SIZE:
@@ -915,18 +981,43 @@ async def main() -> None:
     validate_configuration()
 
     loop = asyncio.get_running_loop()
-    loop.set_exception_handler(asyncio_exception_handler)
+    loop.set_exception_handler(
+        asyncio_exception_handler
+    )
 
     logger.info("=" * 60)
-    logger.info("Discord bot başlatılıyor")
-    logger.info("Python sürümü: %s", sys.version.split()[0])
-    logger.info("discord.py sürümü: %s", discord.__version__)
-    logger.info("Prefix: %r", PREFIX)
-    logger.info("Debug modu: %s", DEBUG_MODE)
-    logger.info("Members intent: %s", MEMBERS_INTENT)
+    logger.info("Tanzaku başlatılıyor")
+    logger.info(
+        "Python sürümü: %s",
+        sys.version.split()[0],
+    )
+    logger.info(
+        "discord.py sürümü: %s",
+        discord.__version__,
+    )
+    logger.info(
+        "Prefix: %r",
+        PREFIX,
+    )
+    logger.info(
+        "Debug modu: %s",
+        DEBUG_MODE,
+    )
     logger.info(
         "Message content intent: %s",
         MESSAGE_CONTENT_INTENT,
+    )
+    logger.info(
+        "Members intent: %s",
+        MEMBERS_INTENT,
+    )
+    logger.info(
+        "Sunucu izin sistemi: %s",
+        GUILD_ALLOWLIST_ENABLED,
+    )
+    logger.info(
+        "Bootstrap sunucu sayısı: %d",
+        len(BOOTSTRAP_GUILD_IDS),
     )
     logger.info(
         "Slash sync modu: %s",
@@ -940,11 +1031,12 @@ async def main() -> None:
 
     try:
         async with bot:
-            await bot.start(TOKEN)  # type: ignore[arg-type]
+            await bot.start(TOKEN)
 
     except discord.LoginFailure:
         logger.critical(
-            "Discord token geçersiz. DISCORD_TOKEN kontrol edilmeli.",
+            "Discord token geçersiz. "
+            "Railway DISCORD_TOKEN değişkenini kontrol et.",
             exc_info=True,
         )
         raise
@@ -956,11 +1048,6 @@ async def main() -> None:
             exc_info=True,
         )
         raise
-
-    except KeyboardInterrupt:
-        logger.info(
-            "Kullanıcı botu klavyeden durdurdu"
-        )
 
     except asyncio.CancelledError:
         logger.info(
@@ -976,7 +1063,9 @@ async def main() -> None:
         raise
 
     finally:
-        logger.info("Bot işlemi sona erdi")
+        logger.info(
+            "Bot işlemi sona erdi"
+        )
 
 
 if __name__ == "__main__":
@@ -984,7 +1073,9 @@ if __name__ == "__main__":
         asyncio.run(main())
 
     except KeyboardInterrupt:
-        logger.info("Program kapatıldı")
+        logger.info(
+            "Program kullanıcı tarafından kapatıldı"
+        )
 
     except Exception:
         logger.critical(
@@ -992,6 +1083,4 @@ if __name__ == "__main__":
             exc_info=True,
         )
 
-        # Hosting servislerinin işlemin başarısız olduğunu
-        # anlayabilmesi için hata koduyla çıkar.
         sys.exit(1)
